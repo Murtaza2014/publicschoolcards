@@ -1,0 +1,486 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 1: Global Default-Deny Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Reusable Hardened Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser()
+        && request.auth.token.email is string
+        && request.auth.token.email.lower() in ['murtazaestscience@gmail.com', 'ch.murtazaa@gmail.com'];
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(uid) {
+      return isVerifiedUser() && request.auth.uid == uid;
+    }
+
+    function isWorkspaceAdmin(data) {
+      return isVerifiedUser() && (data.ownerId == request.auth.uid || isBootstrappedAdmin());
+    }
+
+    function isWorkspaceMember(data) {
+      return isVerifiedUser() && (
+        data.ownerId == request.auth.uid ||
+        isBootstrappedAdmin() ||
+        (data.memberUids is list && request.auth.uid in data.memberUids)
+      );
+    }
+
+    function isValidMemberList(listVal) {
+      return listVal is list && listVal.size() <= 20 && (listVal.size() == 0 || listVal[0] is string);
+    }
+
+    function isValidStringList(listVal, minLen, maxLen) {
+      return listVal is list && listVal.size() >= minLen && listVal.size() <= maxLen && (listVal.size() == 0 || listVal[0] is string);
+    }
+
+    // --- Validation Blueprints (Anti-Update-Gap) ---
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'workspaceOwnerId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'workspaceOwnerId', 'lastActiveDate', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == userId && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.workspaceOwnerId is string && isValidId(data.workspaceOwnerId)
+        && (!('lastActiveDate' in data) || (data.lastActiveDate is string && data.lastActiveDate.size() >= 8 && data.lastActiveDate.size() <= 20))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSiteUserStats(data) {
+      return data.keys().hasAll([
+          'totalUsers', 'totalWorkspaces', 'activeTodayDate', 'activeTodayCount',
+          'activeLast7DaysCount', 'activeLast30DaysCount', 'monthlySignups', 'recentActivity', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'totalUsers', 'totalWorkspaces', 'activeTodayDate', 'activeTodayCount',
+          'activeLast7DaysCount', 'activeLast30DaysCount', 'monthlySignups', 'recentActivity', 'updatedAt'
+        ])
+        && data.totalUsers is number && data.totalUsers >= 0 && data.totalUsers <= 1000000
+        && data.totalWorkspaces is number && data.totalWorkspaces >= 0 && data.totalWorkspaces <= 1000000
+        && data.activeTodayDate is string && data.activeTodayDate.size() >= 8 && data.activeTodayDate.size() <= 20
+        && data.activeTodayCount is number && data.activeTodayCount >= 0 && data.activeTodayCount <= 1000000
+        && data.activeLast7DaysCount is number && data.activeLast7DaysCount >= 0 && data.activeLast7DaysCount <= 1000000
+        && data.activeLast30DaysCount is number && data.activeLast30DaysCount >= 0 && data.activeLast30DaysCount <= 1000000
+        && data.monthlySignups is list && data.monthlySignups.size() <= 24 && (data.monthlySignups.size() == 0 || data.monthlySignups[0] is map)
+        && data.recentActivity is list && data.recentActivity.size() <= 25 && (data.recentActivity.size() == 0 || data.recentActivity[0] is map)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivateInfo(data) {
+      return data.keys().hasAll(['email', 'updatedAt'])
+        && data.keys().hasOnly(['email', 'updatedAt'])
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSchoolSettings(data) {
+      return data.keys().hasAll(['schoolName', 'headTeacherName', 'defaultSession', 'logoUrl', 'passPercentage', 'gradingScale', 'teacherNames', 'ownerId', 'memberUids', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'schoolName', 'headTeacherName', 'examInchargeName', 'certificateIssueDate',
+          'headTeacherSignature', 'examInchargeSignature', 'classInchargeNames', 'classInchargeSignatures',
+          'defaultSession', 'logoUrl', 'passPercentage', 'gradingScale', 'teacherNames',
+          'ownerId', 'memberUids', 'createdAt', 'updatedAt'
+        ])
+        && data.schoolName is string && data.schoolName.size() >= 1 && data.schoolName.size() <= 200
+        && data.headTeacherName is string && data.headTeacherName.size() <= 120
+        && (!('examInchargeName' in data) || (data.examInchargeName is string && data.examInchargeName.size() <= 120))
+        && (!('certificateIssueDate' in data) || (data.certificateIssueDate is string && data.certificateIssueDate.size() <= 40))
+        && (!('headTeacherSignature' in data) || (data.headTeacherSignature is string && data.headTeacherSignature.size() <= 60000))
+        && (!('examInchargeSignature' in data) || (data.examInchargeSignature is string && data.examInchargeSignature.size() <= 60000))
+        && (!('classInchargeNames' in data) || (data.classInchargeNames is map && data.classInchargeNames.size() <= 60))
+        && (!('classInchargeSignatures' in data) || (data.classInchargeSignatures is map && data.classInchargeSignatures.size() <= 40))
+        && data.defaultSession is string && data.defaultSession.size() >= 1 && data.defaultSession.size() <= 40
+        && data.logoUrl is string && data.logoUrl.size() <= 200000
+        && data.passPercentage is number && data.passPercentage >= 0 && data.passPercentage <= 100
+        && data.gradingScale is list && data.gradingScale.size() >= 1 && data.gradingScale.size() <= 12 && data.gradingScale[0] is map
+        && data.teacherNames is map && data.teacherNames.size() <= 25
+        && data.ownerId is string && isValidId(data.ownerId)
+        && isValidMemberList(data.memberUids)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSchoolClass(data) {
+      return data.keys().hasAll(['name', 'sections', 'academicSession', 'description', 'ownerId', 'memberUids', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'sections', 'academicSession', 'description', 'ownerId', 'memberUids', 'createdAt', 'updatedAt'])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && isValidStringList(data.sections, 1, 20)
+        && data.academicSession is string && data.academicSession.size() >= 1 && data.academicSession.size() <= 40
+        && data.description is string && data.description.size() <= 200
+        && data.ownerId is string && isValidId(data.ownerId)
+        && isValidMemberList(data.memberUids)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStudent(data) {
+      return data.keys().hasAll(['rollNumber', 'studentName', 'fatherName', 'classId', 'section', 'admissionNumber', 'ownerId', 'memberUids', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['rollNumber', 'studentName', 'fatherName', 'classId', 'section', 'admissionNumber', 'photoUrl', 'ownerId', 'memberUids', 'createdAt', 'updatedAt'])
+        && data.rollNumber is string && data.rollNumber.size() >= 1 && data.rollNumber.size() <= 40
+        && data.studentName is string && data.studentName.size() >= 1 && data.studentName.size() <= 120
+        && data.fatherName is string && data.fatherName.size() >= 1 && data.fatherName.size() <= 120
+        && data.classId is string && isValidId(data.classId)
+        && data.section is string && data.section.size() >= 1 && data.section.size() <= 40
+        && data.admissionNumber is string && data.admissionNumber.size() <= 60
+        && (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 120000))
+        && data.ownerId is string && isValidId(data.ownerId)
+        && isValidMemberList(data.memberUids)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSubject(data) {
+      return data.keys().hasAll(['classId', 'name', 'paper1MaxMarks', 'paper2MaxMarks', 'orderIndex', 'ownerId', 'memberUids', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['classId', 'name', 'paper1MaxMarks', 'paper2MaxMarks', 'orderIndex', 'ownerId', 'memberUids', 'createdAt', 'updatedAt'])
+        && data.classId is string && isValidId(data.classId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.paper1MaxMarks is number && data.paper1MaxMarks >= 0 && data.paper1MaxMarks <= 500
+        && data.paper2MaxMarks is number && data.paper2MaxMarks >= 0 && data.paper2MaxMarks <= 500
+        && (data.paper1MaxMarks + data.paper2MaxMarks) > 0
+        && data.orderIndex is number && data.orderIndex >= 0 && data.orderIndex <= 200
+        && data.ownerId is string && isValidId(data.ownerId)
+        && isValidMemberList(data.memberUids)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidExamination(data) {
+      return data.keys().hasAll(['name', 'classId', 'section', 'examDate', 'session', 'subjects', 'status', 'ownerId', 'memberUids', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'paper1Name', 'paper2Name', 'classId', 'section', 'examDate', 'session', 'subjects', 'status', 'ownerId', 'memberUids', 'createdAt', 'updatedAt'])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && (!('paper1Name' in data) || (data.paper1Name is string && data.paper1Name.size() >= 1 && data.paper1Name.size() <= 80))
+        && (!('paper2Name' in data) || (data.paper2Name is string && data.paper2Name.size() >= 1 && data.paper2Name.size() <= 80))
+        && data.classId is string && isValidId(data.classId)
+        && data.section is string && data.section.size() >= 1 && data.section.size() <= 40
+        && data.examDate is string && data.examDate.size() <= 40
+        && data.session is string && data.session.size() >= 1 && data.session.size() <= 40
+        && data.subjects is list && data.subjects.size() >= 1 && data.subjects.size() <= 25 && data.subjects[0] is map
+        && (data.status == 'active' || data.status == 'locked')
+        && data.ownerId is string && isValidId(data.ownerId)
+        && isValidMemberList(data.memberUids)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMarkSheet(data) {
+      return data.keys().hasAll(['examId', 'classId', 'section', 'subjectId', 'paper', 'totalMarks', 'entries', 'enteredCount', 'absentCount', 'updatedByUid', 'ownerId', 'memberUids', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['examId', 'classId', 'section', 'subjectId', 'paper', 'totalMarks', 'entries', 'enteredCount', 'absentCount', 'updatedByUid', 'ownerId', 'memberUids', 'createdAt', 'updatedAt'])
+        && data.examId is string && isValidId(data.examId)
+        && data.classId is string && isValidId(data.classId)
+        && data.section is string && data.section.size() >= 1 && data.section.size() <= 40
+        && data.subjectId is string && isValidId(data.subjectId)
+        && (data.paper == 1 || data.paper == 2)
+        && data.totalMarks is number && data.totalMarks >= 1 && data.totalMarks <= 500
+        && data.entries is map && data.entries.size() <= 1000
+        && data.enteredCount is number && data.enteredCount >= 0 && data.enteredCount <= 1000
+        && data.absentCount is number && data.absentCount >= 0 && data.absentCount <= 1000
+        && data.updatedByUid is string && isValidId(data.updatedByUid)
+        && data.ownerId is string && isValidId(data.ownerId)
+        && isValidMemberList(data.memberUids)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    // 1. User Profiles & Isolated Private PII
+    match /users/{userId} {
+      allow get: if isVerifiedUser() && isValidId(userId) && (isOwner(userId) || isBootstrappedAdmin());
+      allow list: if isVerifiedUser() && (resource.data.uid == request.auth.uid || isBootstrappedAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && (isOwner(userId) || isBootstrappedAdmin())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isBootstrappedAdmin() ||
+          (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'workspaceOwnerId', 'lastActiveDate', 'updatedAt']))
+        );
+      allow delete: if isBootstrappedAdmin() && isValidId(userId);
+
+      match /private/{docId} {
+        allow get: if isVerifiedUser() && isValidId(userId) && isValidId(docId) && (isOwner(userId) || isBootstrappedAdmin());
+        allow list: if false;
+        allow create: if isVerifiedUser()
+          && isValidId(userId) && isValidId(docId)
+          && isValidUserPrivateInfo(incoming())
+          && (isOwner(userId) || isBootstrappedAdmin())
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedUser()
+          && isValidId(userId) && isValidId(docId)
+          && isValidUserPrivateInfo(incoming())
+          && (isOwner(userId) || isBootstrappedAdmin())
+          && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'updatedAt'])
+          && incoming().updatedAt == request.time;
+        allow delete: if isBootstrappedAdmin() && isValidId(userId) && isValidId(docId);
+      }
+    }
+
+    // 1b. Non-PII Site User Report Aggregate (Readable by all verified users)
+    match /siteStats/{statId} {
+      allow get: if isVerifiedUser() && statId == 'users';
+      allow list: if false;
+      allow create: if isVerifiedUser()
+        && statId == 'users'
+        && isValidSiteUserStats(incoming())
+        && incoming().updatedAt == request.time
+        && (
+          isBootstrappedAdmin() ||
+          (
+            incoming().totalUsers <= 1 &&
+            incoming().totalWorkspaces <= 1 &&
+            incoming().activeTodayCount <= 1 &&
+            incoming().activeLast7DaysCount <= 1 &&
+            incoming().activeLast30DaysCount <= 1
+          )
+        );
+      allow update: if isVerifiedUser()
+        && statId == 'users'
+        && isValidSiteUserStats(incoming())
+        && incoming().updatedAt == request.time
+        && (
+          isBootstrappedAdmin() ||
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'totalUsers', 'totalWorkspaces', 'activeTodayDate', 'activeTodayCount',
+              'activeLast7DaysCount', 'activeLast30DaysCount', 'monthlySignups', 'recentActivity', 'updatedAt'
+            ])
+            && incoming().totalUsers >= existing().totalUsers
+            && incoming().totalUsers <= existing().totalUsers + 1
+            && incoming().totalWorkspaces >= existing().totalWorkspaces
+            && incoming().totalWorkspaces <= existing().totalWorkspaces + 1
+            && (
+              (
+                incoming().activeTodayDate == existing().activeTodayDate &&
+                incoming().activeTodayCount >= existing().activeTodayCount &&
+                incoming().activeTodayCount <= existing().activeTodayCount + 1
+              ) ||
+              (
+                incoming().activeTodayDate != existing().activeTodayDate &&
+                incoming().activeTodayCount == 1
+              )
+            )
+            && incoming().activeLast7DaysCount >= 0
+            && incoming().activeLast7DaysCount <= existing().activeLast7DaysCount + 1
+            && incoming().activeLast30DaysCount >= 0
+            && incoming().activeLast30DaysCount <= existing().activeLast30DaysCount + 1
+          )
+        );
+      allow delete: if false;
+    }
+
+    // 2. School Settings
+    match /schoolSettings/{settingsId} {
+      allow get: if isVerifiedUser() && isValidId(settingsId) && (
+        (resource == null && (settingsId == request.auth.uid || isBootstrappedAdmin())) ||
+        (resource != null && isWorkspaceMember(existing()))
+      );
+      allow list: if isVerifiedUser() && isWorkspaceMember(resource.data);
+      allow create: if isVerifiedUser()
+        && isValidId(settingsId)
+        && isValidSchoolSettings(incoming())
+        && (incoming().ownerId == request.auth.uid || isBootstrappedAdmin())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(settingsId)
+        && isValidSchoolSettings(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isWorkspaceAdmin(existing()) && incoming().diff(existing()).affectedKeys().hasOnly([
+            'schoolName', 'headTeacherName', 'examInchargeName', 'certificateIssueDate',
+            'headTeacherSignature', 'examInchargeSignature', 'classInchargeNames', 'classInchargeSignatures',
+            'defaultSession', 'logoUrl', 'passPercentage', 'gradingScale', 'teacherNames', 'memberUids', 'updatedAt'
+          ])
+        );
+      allow delete: if isVerifiedUser() && isValidId(settingsId) && isWorkspaceAdmin(existing());
+    }
+
+    // 3. Classes
+    match /classes/{classId} {
+      allow get: if isVerifiedUser() && isValidId(classId) && (resource == null || isWorkspaceMember(existing()));
+      allow list: if isVerifiedUser() && isWorkspaceMember(resource.data);
+      allow create: if isVerifiedUser()
+        && isValidId(classId)
+        && isValidSchoolClass(incoming())
+        && (incoming().ownerId == request.auth.uid || isBootstrappedAdmin())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(classId)
+        && isValidSchoolClass(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isWorkspaceAdmin(existing()) && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'sections', 'academicSession', 'description', 'memberUids', 'updatedAt'
+          ])
+        );
+      allow delete: if isVerifiedUser() && isValidId(classId) && isWorkspaceAdmin(existing());
+    }
+
+    // 4. Students
+    match /students/{studentId} {
+      allow get: if isVerifiedUser() && isValidId(studentId) && (resource == null || isWorkspaceMember(existing()));
+      allow list: if isVerifiedUser() && isWorkspaceMember(resource.data);
+      allow create: if isVerifiedUser()
+        && isValidId(studentId)
+        && isValidStudent(incoming())
+        && (incoming().ownerId == request.auth.uid || isBootstrappedAdmin())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/classes/$(incoming().classId));
+      allow update: if isVerifiedUser()
+        && isValidId(studentId)
+        && isValidStudent(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/classes/$(incoming().classId))
+        && (
+          (
+            isWorkspaceAdmin(existing()) && incoming().diff(existing()).affectedKeys().hasOnly([
+              'rollNumber', 'studentName', 'fatherName', 'classId', 'section', 'admissionNumber', 'photoUrl', 'memberUids', 'updatedAt'
+            ])
+          ) ||
+          (
+            isWorkspaceMember(existing()) && incoming().diff(existing()).affectedKeys().hasOnly([
+              'photoUrl', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isVerifiedUser() && isValidId(studentId) && isWorkspaceAdmin(existing());
+    }
+
+    // 5. Subjects
+    match /subjects/{subjectId} {
+      allow get: if isVerifiedUser() && isValidId(subjectId) && (resource == null || isWorkspaceMember(existing()));
+      allow list: if isVerifiedUser() && isWorkspaceMember(resource.data);
+      allow create: if isVerifiedUser()
+        && isValidId(subjectId)
+        && isValidSubject(incoming())
+        && (incoming().ownerId == request.auth.uid || isBootstrappedAdmin())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/classes/$(incoming().classId));
+      allow update: if isVerifiedUser()
+        && isValidId(subjectId)
+        && isValidSubject(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isWorkspaceAdmin(existing()) && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'paper1MaxMarks', 'paper2MaxMarks', 'orderIndex', 'memberUids', 'updatedAt'
+          ])
+        );
+      allow delete: if isVerifiedUser() && isValidId(subjectId) && isWorkspaceAdmin(existing());
+    }
+
+    // 6. Examinations (with Terminal State Locking)
+    match /examinations/{examId} {
+      allow get: if isVerifiedUser() && isValidId(examId) && (resource == null || isWorkspaceMember(existing()));
+      allow list: if isVerifiedUser() && isWorkspaceMember(resource.data);
+      allow create: if isVerifiedUser()
+        && isValidId(examId)
+        && isValidExamination(incoming())
+        && (incoming().ownerId == request.auth.uid || isBootstrappedAdmin())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/classes/$(incoming().classId));
+      allow update: if isVerifiedUser()
+        && isValidId(examId)
+        && isValidExamination(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isWorkspaceAdmin(existing()) && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'paper1Name', 'paper2Name', 'classId', 'section', 'examDate', 'session', 'subjects', 'status', 'memberUids', 'updatedAt'
+          ])
+        );
+      allow delete: if isVerifiedUser() && isValidId(examId) && isWorkspaceAdmin(existing());
+    }
+
+    // 7. MarkSheets (Admin full control; Authorized Teachers can create/update marks on active exams only, NEVER delete)
+    match /markSheets/{sheetId} {
+      allow get: if isVerifiedUser() && isValidId(sheetId) && (resource == null || isWorkspaceMember(existing()));
+      allow list: if isVerifiedUser() && isWorkspaceMember(resource.data);
+      allow create: if isVerifiedUser()
+        && isValidId(sheetId)
+        && isValidMarkSheet(incoming())
+        && incoming().updatedByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/examinations/$(incoming().examId))
+        && (
+          isWorkspaceAdmin(incoming()) ||
+          (
+            get(/databases/$(database)/documents/examinations/$(incoming().examId)).data.status == 'active' &&
+            get(/databases/$(database)/documents/examinations/$(incoming().examId)).data.ownerId == incoming().ownerId &&
+            get(/databases/$(database)/documents/examinations/$(incoming().examId)).data.memberUids == incoming().memberUids &&
+            request.auth.uid in get(/databases/$(database)/documents/examinations/$(incoming().examId)).data.memberUids
+          )
+        );
+      allow update: if isVerifiedUser()
+        && isValidId(sheetId)
+        && isValidMarkSheet(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().examId == existing().examId
+        && incoming().subjectId == existing().subjectId
+        && incoming().paper == existing().paper
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedByUid == request.auth.uid
+        && incoming().updatedAt == request.time
+        && (
+          (
+            isWorkspaceAdmin(existing()) && incoming().diff(existing()).affectedKeys().hasOnly([
+              'totalMarks', 'entries', 'enteredCount', 'absentCount', 'updatedByUid', 'memberUids', 'updatedAt'
+            ])
+          ) ||
+          (
+            isWorkspaceMember(existing()) &&
+            get(/databases/$(database)/documents/examinations/$(existing().examId)).data.status == 'active' &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'entries', 'enteredCount', 'absentCount', 'updatedByUid', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isVerifiedUser() && isValidId(sheetId) && isWorkspaceAdmin(existing());
+    }
+  }
+}

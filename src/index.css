@@ -1,0 +1,363 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-display: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    --font-sans: 'DM Sans', system-ui, -apple-system, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  }
+
+  html {
+    font-family: var(--font-sans);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  .font-mono-num {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* =========================================================================
+   EXACT A4 PORTRAIT TWO-CARDS-PER-PAGE PRINT LAYOUT & AWARD LIST PRINTING
+   ========================================================================= */
+
+.a4-sheet {
+  width: 210mm;
+  height: 297mm;
+  padding: 7mm 10mm;
+  box-sizing: border-box;
+  background: #ffffff;
+  color: #000000;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  position: relative;
+  overflow: hidden;
+  page-break-after: always;
+  break-after: page;
+}
+
+.a4-sheet:last-child {
+  page-break-after: auto;
+  break-after: auto;
+}
+
+.a4-card-slot {
+  width: 100%;
+  max-width: 100%;
+  height: 137mm;
+  box-sizing: border-box;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  border: 1.4pt solid #0f5132;
+  border-radius: 1.5mm;
+  padding: 1.4mm;
+  background: #ffffff;
+  color: #0f172a;
+  position: relative;
+}
+
+.a4-card-slot--bw {
+  border-color: #000000;
+  color: #000000;
+}
+
+.a4-cut-line {
+  width: 100%;
+  height: 9mm;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  flex-shrink: 0;
+}
+
+.a4-cut-line::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  border-top: 0.9pt dashed #64748b;
+}
+
+.a4-cut-label {
+  position: relative;
+  z-index: 1;
+  background: #ffffff;
+  padding: 0 3mm;
+  font-size: 7pt;
+  font-weight: 600;
+  color: #475569;
+  letter-spacing: 0.1em;
+}
+
+/* Applied transiently while capturing .a4-sheet nodes into a browser-generated PDF so output matches @media print 1:1 */
+.pdf-export-mode .no-print {
+  display: none !important;
+}
+
+.pdf-export-mode .a4-sheet {
+  margin: 0 !important;
+  box-shadow: none !important;
+  border: none !important;
+  width: 210mm !important;
+  height: 297mm !important;
+  padding: 6.5mm 10mm !important;
+  background: #ffffff !important;
+  box-sizing: border-box !important;
+  overflow: hidden !important;
+}
+
+.pdf-export-mode .a4-card-slot {
+  width: 100% !important;
+  max-width: 100% !important;
+  height: 137mm !important;
+  padding: 1.4mm !important;
+  box-sizing: border-box !important;
+  overflow: hidden !important;
+}
+
+.pdf-export-mode .a4-card-slot table {
+  width: 100% !important;
+  max-width: 100% !important;
+  table-layout: fixed !important;
+}
+
+.pdf-export-mode .a4-cut-line {
+  width: 100% !important;
+  height: 8.5mm !important;
+}
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 0;
+  }
+
+  html,
+  body {
+    width: 100% !important;
+    height: auto !important;
+    background: #ffffff !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only {
+    display: block !important;
+  }
+
+  /* Strip desktop sidebar offset (lg:pl-64) and main container padding so print starts at exact x=0 */
+  .print-shell,
+  .print-content-col,
+  .print-main {
+    display: block !important;
+    width: 100% !important;
+    max-width: none !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    overflow: visible !important;
+  }
+
+  .print-view-root {
+    display: block !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .print-view-root > * {
+    margin-top: 0 !important;
+    margin-bottom: 0 !important;
+  }
+
+  .a4-preview-wrapper,
+  .a4-sheets-stack,
+  .a4-sheet-item {
+    background: transparent !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    gap: 0 !important;
+    box-shadow: none !important;
+    border: none !important;
+    display: block !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    overflow: visible !important;
+  }
+
+  .a4-sheet {
+    margin: 0 auto !important;
+    box-shadow: none !important;
+    border: none !important;
+    width: 100% !important;
+    max-width: 210mm !important;
+    height: 296mm !important;
+    padding: 6.5mm 10mm !important;
+    box-sizing: border-box !important;
+    overflow: hidden !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+    page-break-after: always !important;
+    break-after: page !important;
+  }
+
+  .a4-sheet-item:last-child .a4-sheet {
+    page-break-after: auto !important;
+    break-after: auto !important;
+  }
+
+  .a4-card-slot {
+    width: 100% !important;
+    max-width: 100% !important;
+    height: 137mm !important;
+    padding: 3mm 4mm !important;
+    box-sizing: border-box !important;
+    overflow: hidden !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
+  .a4-card-slot table {
+    width: 100% !important;
+    max-width: 100% !important;
+    table-layout: fixed !important;
+  }
+
+  .a4-cut-line {
+    width: 100% !important;
+    height: 8.5mm !important;
+  }
+
+  .award-print-area {
+    width: 100% !important;
+    padding: 6mm !important;
+    margin: 0 !important;
+    box-shadow: none !important;
+    border: none !important;
+  }
+
+  .award-print-area table {
+    font-size: 8.5pt !important;
+    border-collapse: collapse !important;
+    width: 100% !important;
+  }
+
+  .award-print-area th,
+  .award-print-area td {
+    border: 0.6pt solid #94a3b8 !important;
+    padding: 2pt 3pt !important;
+  }
+
+  .award-page-break {
+    page-break-before: always !important;
+    break-before: page !important;
+  }
+
+  .portrait-register-stack,
+  .portrait-register-item {
+    display: block !important;
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    gap: 0 !important;
+  }
+
+  .portrait-register-sheet {
+    width: 100% !important;
+    max-width: 210mm !important;
+    margin: 0 auto !important;
+    padding: 8mm 9mm !important;
+    border: none !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    box-sizing: border-box !important;
+  }
+
+  .portrait-register-sheet table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+    font-size: 8.5pt !important;
+  }
+
+  .portrait-register-sheet thead {
+    display: table-header-group !important;
+  }
+
+  .portrait-register-sheet tr {
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
+  .portrait-register-sheet th,
+  .portrait-register-sheet td {
+    border: 0.6pt solid #000000 !important;
+    padding: 2.5pt 4pt !important;
+  }
+
+  .cert-landscape-sheet {
+    page: certLandscape;
+    width: 100% !important;
+    max-width: 297mm !important;
+    height: 209mm !important;
+    margin: 0 auto !important;
+    padding: 8mm !important;
+    border: none !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
+    box-sizing: border-box !important;
+    overflow: hidden !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+    page-break-after: always !important;
+    break-after: page !important;
+  }
+
+  .cert-landscape-item:last-child .cert-landscape-sheet {
+    page-break-after: auto !important;
+    break-after: auto !important;
+  }
+}
+
+@page certLandscape {
+  size: A4 landscape;
+  margin: 0;
+}
+
+.cert-landscape-sheet {
+  width: 297mm;
+  height: 210mm;
+  padding: 9mm;
+  box-sizing: border-box;
+  background: #ffffff;
+  position: relative;
+  overflow: hidden;
+}

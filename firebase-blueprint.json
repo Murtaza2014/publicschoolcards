@@ -1,0 +1,203 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Public workspace profile for authenticated users without sensitive PII",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "workspaceOwnerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "lastActiveDate": { "type": "string", "minLength": 8, "maxLength": 20 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "workspaceOwnerId", "createdAt", "updatedAt"]
+    },
+    "SiteUserStats": {
+      "title": "SiteUserStats",
+      "description": "Aggregate non-PII report of total registered users, active users, workspaces, and monthly signups visible to all signed-in users",
+      "type": "object",
+      "properties": {
+        "totalUsers": { "type": "number" },
+        "totalWorkspaces": { "type": "number" },
+        "activeTodayDate": { "type": "string", "minLength": 8, "maxLength": 20 },
+        "activeTodayCount": { "type": "number" },
+        "activeLast7DaysCount": { "type": "number" },
+        "activeLast30DaysCount": { "type": "number" },
+        "monthlySignups": { "type": "array" },
+        "recentActivity": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["totalUsers", "totalWorkspaces", "activeTodayDate", "activeTodayCount", "activeLast7DaysCount", "activeLast30DaysCount", "monthlySignups", "recentActivity", "updatedAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Isolated PII document storing user email restricted strictly to owner or bootstrapped admin",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "updatedAt"]
+    },
+    "SchoolSettings": {
+      "title": "SchoolSettings",
+      "description": "Institution settings, grading scale, head teacher & class incharge names, signatures, certificate issue date, and authorized teacher list",
+      "type": "object",
+      "properties": {
+        "schoolName": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "headTeacherName": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "examInchargeName": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "certificateIssueDate": { "type": "string", "minLength": 0, "maxLength": 40 },
+        "headTeacherSignature": { "type": "string", "minLength": 0, "maxLength": 60000 },
+        "examInchargeSignature": { "type": "string", "minLength": 0, "maxLength": 60000 },
+        "classInchargeNames": { "type": "object" },
+        "classInchargeSignatures": { "type": "object" },
+        "defaultSession": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "logoUrl": { "type": "string", "minLength": 0, "maxLength": 200000 },
+        "passPercentage": { "type": "number" },
+        "gradingScale": { "type": "array" },
+        "teacherNames": { "type": "object" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "memberUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["schoolName", "headTeacherName", "defaultSession", "logoUrl", "passPercentage", "gradingScale", "teacherNames", "ownerId", "memberUids", "createdAt", "updatedAt"]
+    },
+    "SchoolClass": {
+      "title": "SchoolClass",
+      "description": "Academic class definition with multiple sections",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "sections": { "type": "array" },
+        "academicSession": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "description": { "type": "string", "minLength": 0, "maxLength": 200 },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "memberUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "sections", "academicSession", "description", "ownerId", "memberUids", "createdAt", "updatedAt"]
+    },
+    "Student": {
+      "title": "Student",
+      "description": "Permanent registered student record belonging to a specific class and section",
+      "type": "object",
+      "properties": {
+        "rollNumber": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "studentName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "fatherName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "classId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "section": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "admissionNumber": { "type": "string", "minLength": 0, "maxLength": 60 },
+        "photoUrl": { "type": "string", "minLength": 0, "maxLength": 120000 },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "memberUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["rollNumber", "studentName", "fatherName", "classId", "section", "admissionNumber", "ownerId", "memberUids", "createdAt", "updatedAt"]
+    },
+    "Subject": {
+      "title": "Subject",
+      "description": "Class-specific subject with separate Paper 1 and Paper 2 total marks",
+      "type": "object",
+      "properties": {
+        "classId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "paper1MaxMarks": { "type": "number" },
+        "paper2MaxMarks": { "type": "number" },
+        "orderIndex": { "type": "number" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "memberUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["classId", "name", "paper1MaxMarks", "paper2MaxMarks", "orderIndex", "ownerId", "memberUids", "createdAt", "updatedAt"]
+    },
+    "Examination": {
+      "title": "Examination",
+      "description": "Configurable examination instance scoped to a class and section with custom subject paper marks",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "paper1Name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "paper2Name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "classId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "section": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "examDate": { "type": "string", "minLength": 0, "maxLength": 40 },
+        "session": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "subjects": { "type": "array" },
+        "status": { "type": "string", "enum": ["active", "locked"] },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "memberUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "classId", "section", "examDate", "session", "subjects", "status", "ownerId", "memberUids", "createdAt", "updatedAt"]
+    },
+    "MarkSheet": {
+      "title": "MarkSheet",
+      "description": "Separate paper-level marks sheet (Paper 1 or Paper 2) for a specific examination and subject",
+      "type": "object",
+      "properties": {
+        "examId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "classId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "section": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "subjectId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "paper": { "type": "number", "enum": [1, 2] },
+        "totalMarks": { "type": "number" },
+        "entries": { "type": "object" },
+        "enteredCount": { "type": "number" },
+        "absentCount": { "type": "number" },
+        "updatedByUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "memberUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["examId", "classId", "section", "subjectId", "paper", "totalMarks", "entries", "enteredCount", "absentCount", "updatedByUid", "ownerId", "memberUids", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Authenticated user profile storing workspace binding without sensitive PII"
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Private PII subcollection restricted to the user or bootstrapped admin"
+    },
+    "/siteStats/{statId}": {
+      "schema": { "$ref": "#/entities/SiteUserStats" },
+      "description": "Non-PII aggregate site user statistics document ('users') accessible to all verified signed-in users"
+    },
+    "/schoolSettings/{settingsId}": {
+      "schema": { "$ref": "#/entities/SchoolSettings" },
+      "description": "Per-workspace school configuration, grading criteria, and authorized teacher list"
+    },
+    "/classes/{classId}": {
+      "schema": { "$ref": "#/entities/SchoolClass" },
+      "description": "School classes and their section definitions"
+    },
+    "/students/{studentId}": {
+      "schema": { "$ref": "#/entities/Student" },
+      "description": "Permanent student registry scoped to class, section, and owner workspace"
+    },
+    "/subjects/{subjectId}": {
+      "schema": { "$ref": "#/entities/Subject" },
+      "description": "Class-specific subjects with Paper 1 and Paper 2 total marks"
+    },
+    "/examinations/{examId}": {
+      "schema": { "$ref": "#/entities/Examination" },
+      "description": "Configurable examination definitions isolated per exam, class, and section"
+    },
+    "/markSheets/{sheetId}": {
+      "schema": { "$ref": "#/entities/MarkSheet" },
+      "description": "Separate Paper 1 and Paper 2 marks sheets linked to examinations and subjects"
+    }
+  }
+}
